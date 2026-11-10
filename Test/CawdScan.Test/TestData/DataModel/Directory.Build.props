@@ -1,0 +1,9 @@
+<Project>
+
+    <!-- This copy of DataModel is not in a git repository, where SourceLink fails to load the projects. -->
+    <PropertyGroup>
+        <EnableSourceLink>false</EnableSourceLink>
+        <EnableSourceControlManagerQueries>false</EnableSourceControlManagerQueries>
+    </PropertyGroup>
+
+</Project>
