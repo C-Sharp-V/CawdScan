@@ -6,6 +6,7 @@ using System.Globalization;
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
+using CSharpV.Cawd.Translation;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.MSBuild;
 using NUnit.Framework;
@@ -93,15 +94,18 @@ internal sealed class NullArgumentTests
         IReadOnlyList<Project> NullList = Sample.CreateNull<IReadOnlyList<Project>>();
         IReadOnlyDictionary<ProjectId, CheckResult> NullResultTable = Sample.CreateNull<IReadOnlyDictionary<ProjectId, CheckResult>>();
         IReadOnlyDictionary<ProjectId, ProjectLabel> NullLabelTable = Sample.CreateNull<IReadOnlyDictionary<ProjectId, ProjectLabel>>();
+        string NullString = Sample.CreateNull<string>();
         using StringWriter Writer = new(CultureInfo.InvariantCulture);
         List<Project> SortedList = [];
         Dictionary<ProjectId, CheckResult> ResultTable = [];
+        Dictionary<ProjectId, ProjectLabel> LabelTable = [];
 
         using IDisposable Scope = Assert.EnterMultipleScope();
-        Assert.That(() => ResultPrinter.Print(NullWriter, NullList, NullResultTable, NullLabelTable), Throws.ArgumentNullException.With.Property(nameof(ArgumentException.ParamName)).EqualTo("output"));
-        Assert.That(() => ResultPrinter.Print(Writer, NullList, NullResultTable, NullLabelTable), Throws.ArgumentNullException.With.Property(nameof(ArgumentException.ParamName)).EqualTo("sortedList"));
-        Assert.That(() => ResultPrinter.Print(Writer, SortedList, NullResultTable, NullLabelTable), Throws.ArgumentNullException.With.Property(nameof(ArgumentException.ParamName)).EqualTo("resultTable"));
-        Assert.That(() => ResultPrinter.Print(Writer, SortedList, ResultTable, NullLabelTable), Throws.ArgumentNullException.With.Property(nameof(ArgumentException.ParamName)).EqualTo("labelTable"));
+        Assert.That(() => ResultPrinter.Print(NullWriter, NullList, NullResultTable, NullLabelTable, NullString), Throws.ArgumentNullException.With.Property(nameof(ArgumentException.ParamName)).EqualTo("output"));
+        Assert.That(() => ResultPrinter.Print(Writer, NullList, NullResultTable, NullLabelTable, NullString), Throws.ArgumentNullException.With.Property(nameof(ArgumentException.ParamName)).EqualTo("sortedList"));
+        Assert.That(() => ResultPrinter.Print(Writer, SortedList, NullResultTable, NullLabelTable, NullString), Throws.ArgumentNullException.With.Property(nameof(ArgumentException.ParamName)).EqualTo("resultTable"));
+        Assert.That(() => ResultPrinter.Print(Writer, SortedList, ResultTable, NullLabelTable, NullString), Throws.ArgumentNullException.With.Property(nameof(ArgumentException.ParamName)).EqualTo("labelTable"));
+        Assert.That(() => ResultPrinter.Print(Writer, SortedList, ResultTable, LabelTable, NullString), Throws.ArgumentNullException.With.Property(nameof(ArgumentException.ParamName)).EqualTo("rootDirectory"));
     }
 
     [Test]
@@ -141,9 +145,10 @@ internal sealed class NullArgumentTests
     public void TestCheckResult()
     {
         string NullString = Sample.CreateNull<string>();
+        IEnumerable<Unsupported> NullFeatureList = Sample.CreateNull<IEnumerable<Unsupported>>();
 
         using IDisposable Scope = Assert.EnterMultipleScope();
-        Assert.That(() => CheckResult.CreateUnsupported(NullString), Throws.ArgumentNullException.With.Property(nameof(ArgumentException.ParamName)).EqualTo("message"));
+        Assert.That(() => CheckResult.CreateUnsupported(NullFeatureList), Throws.ArgumentNullException.With.Property(nameof(ArgumentException.ParamName)).EqualTo("featureList"));
         Assert.That(() => CheckResult.CreateUnsupportedDependency(NullString), Throws.ArgumentNullException.With.Property(nameof(ArgumentException.ParamName)).EqualTo("dependency"));
         Assert.That(() => CheckResult.CreateException(NullString), Throws.ArgumentNullException.With.Property(nameof(ArgumentException.ParamName)).EqualTo("exceptionText"));
     }

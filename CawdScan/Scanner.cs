@@ -53,13 +53,13 @@ internal static class Scanner
         foreach (Project Item in SortedList)
             ResultTable.Add(Item.Id, ProjectChecker.Check(Item, SortedList, CompilationTable, ResultTable, LabelTable));
 
-        ResultPrinter.Print(output, SortedList, ResultTable, LabelTable);
+        ResultPrinter.Print(output, SortedList, ResultTable, LabelTable, rootDirectory);
         return ExitCode.Success;
     }
 
     private static async Task<Compilation?> CompileAsync(Project project, ProjectLabel label, TextWriter error, CancellationToken cancellationToken)
     {
-        // ! The workspace always provides a compilation for a C# project.
+        // The workspace always provides a compilation for a C# project.
         Compilation? ProjectCompilation = await project.GetCompilationAsync(cancellationToken).ConfigureAwait(false);
         Debug.Assert(ProjectCompilation is not null);
 

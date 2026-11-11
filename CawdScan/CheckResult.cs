@@ -1,7 +1,10 @@
 namespace CSharpV.Cawd.Scan;
 
 using System;
+using System.Collections.Generic;
+using System.Collections.Immutable;
 using System.Diagnostics;
+using CSharpV.Cawd.Translation;
 
 /// <summary>
 /// Represents the result of the check of a project.
@@ -21,16 +24,19 @@ internal sealed record CheckResult
     public static CheckResult TopLevelStatements { get; } = new() { Status = CheckStatus.TopLevelStatements, Text = "Not Supported: top-level statements." };
 
     /// <summary>
-    /// Creates the result of a project with a feature that the library doesn't support.
+    /// Creates the result of a project with features that the library doesn't support.
     /// </summary>
-    /// <param name="message">The message of the library.</param>
+    /// <param name="featureList">The unsupported features returned by the library, in the order it returns them.</param>
     /// <returns>The result.</returns>
-    /// <exception cref="ArgumentNullException"><paramref name="message"/> is <see langword="null"/>.</exception>
-    public static CheckResult CreateUnsupported(string message)
+    /// <exception cref="ArgumentNullException"><paramref name="featureList"/> is <see langword="null"/>.</exception>
+    public static CheckResult CreateUnsupported(IEnumerable<Unsupported> featureList)
     {
-        ArgumentNullException.ThrowIfNull(message);
+        ArgumentNullException.ThrowIfNull(featureList);
 
-        return new() { Status = CheckStatus.Unsupported, Text = $"Not Supported: {message}" };
+        ImmutableArray<Unsupported> FeatureList = [.. featureList];
+        string Noun = FeatureList.Length == 1 ? "feature" : "features";
+
+        return new() { Status = CheckStatus.Unsupported, Text = $"Not Supported: {FeatureList.Length} {Noun}.", FeatureList = FeatureList };
     }
 
     /// <summary>
@@ -67,8 +73,13 @@ internal sealed record CheckResult
     public CheckStatus Status { get; init; }
 
     /// <summary>
-    /// Gets the text that displays the result, which spans several lines for an exception.
+    /// Gets the text that displays the result, which spans several lines for an exception. For unsupported features, the features are displayed after it.
     /// </summary>
     public string Text { get; init; } = string.Empty;
+
+    /// <summary>
+    /// Gets the unsupported features returned by the library, if <see cref="Status"/> is <see cref="CheckStatus.Unsupported"/>. The default is empty.
+    /// </summary>
+    public ImmutableArray<Unsupported> FeatureList { get; init => field = value.IsDefault ? [] : value; } = [];
     #endregion
 }

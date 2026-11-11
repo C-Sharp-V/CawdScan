@@ -49,7 +49,7 @@ internal static class ProjectChecker
         Debug.Assert(ExceptionText.Length == 0);
 
         if (Result.Status != TranslationStatus.Success)
-            return CheckResult.CreateUnsupported(Result.UnsupportedFeature.Message);
+            return CheckResult.CreateUnsupported(Result.UnsupportedFeatures);
 
         HashSet<ProjectId> DirectIdSet = ProjectOrder.GetDirectDependencies(project);
 

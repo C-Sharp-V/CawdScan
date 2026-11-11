@@ -17,7 +17,7 @@ internal sealed class AdhocSolution : IDisposable
     public Solution Solution => Workspace.CurrentSolution;
     #endregion
 
-    // The file of the project is <name>/<name>.csproj. A name with a target framework in parentheses, such as M(net10.0), gives a project in the file of M.
+    // The file of the project is <name>/<name>.csproj, and its source is <name>/<name>.cs. A name with a target framework in parentheses, such as M(net10.0), gives a project in the file of M.
     public ProjectId AddProject(string name, string source, params IEnumerable<ProjectId> references)
         => AddProject(name, GetFileName(name), source, OutputKind.DynamicallyLinkedLibrary, references);
 
@@ -37,14 +37,16 @@ internal sealed class AdhocSolution : IDisposable
                                               projectReferences: references.Select(p => new ProjectReference(p)),
                                               metadataReferences: [CoreLibrary]);
 
-        Solution NewSolution = Workspace.CurrentSolution.AddProject(Info).AddDocument(DocumentId.CreateNewId(Id), $"{FileName}.cs", SourceText.From(source));
+        string DocumentName = $"{FileName}.cs";
+        Solution NewSolution = Workspace.CurrentSolution.AddProject(Info).AddDocument(DocumentId.CreateNewId(Id), DocumentName, SourceText.From(source), filePath: Path.Combine(RootDirectory, FileName, DocumentName));
         _ = Workspace.TryApplyChanges(NewSolution);
         return Id;
     }
 
     public void AddDocument(ProjectId projectId, string fileName, string source)
     {
-        Solution NewSolution = Workspace.CurrentSolution.AddDocument(DocumentId.CreateNewId(projectId), fileName, SourceText.From(source));
+        string ProjectDirectory = Path.GetDirectoryName(Workspace.CurrentSolution.GetProject(projectId)?.FilePath) ?? RootDirectory;
+        Solution NewSolution = Workspace.CurrentSolution.AddDocument(DocumentId.CreateNewId(projectId), fileName, SourceText.From(source), filePath: Path.Combine(ProjectDirectory, fileName));
         _ = Workspace.TryApplyChanges(NewSolution);
     }
 

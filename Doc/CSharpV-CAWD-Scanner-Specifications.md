@@ -18,7 +18,7 @@ It also imports the CAWD Translation library as a package, and once the argument
 
 The application is distributed as a dotnet tool, see the [Packaging](#packaging) section. It handles only one project or solution at a time, and performs each operation sequentially: it never makes concurrent calls to the library.
 
-The application uses version 1.0 of the library, whose API can be found in [the CAWD Translation library specification][cawd-translation-spec].
+The application uses version 1.1 of the library, whose API can be found in [the CAWD Translation library specification][cawd-translation-spec].
 
 ### Packaging
 
@@ -105,7 +105,7 @@ At each step, the projects are listed in the order in which the workspace loaded
 The result of the check of a project is one of the following:
 + **Not supported because of top-level statements**: the project failed the preliminary check, and the library was not called.
 + **Exception**: `TranslatorFactory.Create` or `Translate` threw an exception.
-+ **Not supported**: `Translate` returned the `Unsupported` status. The reason is the `UnsupportedFeature` of the result.
++ **Not supported**: `Translate` returned the `Unsupported` status. The reasons are all the elements of the `UnsupportedFeatures` of the result, in the order the library returns them. The list can include features located in the code of a project that the project depends on, since the library translates the source of the dependencies that the project uses. It is kept as the library returns it.
 + **Not supported because of a dependency**: `Translate` returned the `Success` status, but one of the projects the project depends on directly is not supported, for any of these reasons, or its check threw an exception. The reason is the first such project, in the order of checks.
 + **Supported**: `Translate` returned the `Success` status, and all the projects the project depends on directly are supported.
 
@@ -133,23 +133,53 @@ Where:
 + `{1}` is:
   * `Supported.` if the project is supported.
   * `Not Supported: top-level statements.` if the project failed the preliminary check.
-  * `Not Supported: ` followed by the message with error code returned from the library.
+  * `Not Supported: ` followed by the number of unsupported features returned from the library, then ` feature.` if there is one or ` features.` otherwise, if the project is not supported because of these features. Each feature is then displayed on its own line, in the order the library returns them, after the indentation of the `({2}) {1}` line and four more spaces, in the format specified below. The format is the same whether there is one feature or several.
   * `Not Supported: depends on ` followed by the dependency in the format of `{0}`, then by ` ({2})` if the dependency targets several frameworks, then by `.`, if the project is not supported because of a dependency.
   * `Exception: ` followed by the text returned by `Exception.ToString()`, if an exception occurred during the check. This text contains the type and message of the exception, its inner exceptions and its stack trace. Its first line is displayed after `Exception: `, and each of the following lines on its own line, after the indentation of the `({2}) {1}` line and four more spaces.
 + `{2}` is the optional target framework, displayed only if there are multiple of them, in which case there is one `({2}) {1}` line per target. If there is only one target, `({2}) ` is omitted.
 
+An unsupported feature is displayed as its location, followed by `: ` and its `Message`. The message begins with the identifier of the code of the feature, such as `CAWD4002: goto case is not supported.` The location is the path of the file that contains the feature, in the format of `{0}`, followed by `(<line>,<column>)`, where `<line>` and `<column>` are the 1-based line and column of the start of its span, as given by `Location.GetLineSpan()`. If the feature has no location in a source file, such as `Location.None`, the location and the `: ` that follows it are omitted.
+
+For example, with a project that targets two frameworks and a project that depends on it:
+
+```
+Core/Core.csproj:
+  (net8.0) Not Supported: 3 features.
+      Core/Scanner.cs(42,13): CAWD4002: goto case is not supported.
+      Core/Scanner.cs(57,9): CAWD4002: goto case is not supported.
+      CAWD1005: <message of a feature without location>
+  (net10.0) Supported.
+Core.Tests/Core.Tests.csproj:
+  Not Supported: depends on Core/Core.csproj (net8.0).
+```
+
 The display is on stdout.
 
-## Features that may be considered in the future
+### Summary
 
-If developers have room to make some design choices, they can use this section as a guideline. Features described below are not to be available in the current version of the CAWD scanner application.
+After the results of all projects, if at least one project is not supported because of features returned from the library, the program displays a summary of these features on stdout, with the following format:
 
-### Report All Errors
+```
+Unsupported features:
+  {3} {4}
+```
 
-Instead of reporting only the first unsupported feature the tool could report all of them, but this requires library support.
+There is one `{3} {4}` line per code, where:
++ `{4}` is the identifier of the code, `CAWD` followed by the value of the `Code` of the feature in four decimal digits, such as `CAWD4002`. It is created from `Code`, not taken from the message.
++ `{3}` is the number of distinct features with this code over all the checks of the run, right-aligned to the width of the largest number. Two features are the same if they have the same `Code` and `Message`, and locations with the same file path and span, as given by `Location.GetLineSpan()`. The `Location` objects themselves are not compared, since each check has its own syntax trees, even for the same file. A feature is therefore counted once if it is returned for several target frameworks of a project, or both for a project and for a project that depends on it.
 
-### Report Error Location
+The lines are sorted by decreasing number, then by increasing code value.
 
-Instead of just reporting whether a project is supported or not the tool could also give the location of the problem in the C# code.
+Projects not supported because of top-level statements, because of a dependency, or because of an exception don't contribute to the summary.
+
+For example:
+
+```
+Unsupported features:
+  12 CAWD4002
+   3 CAWD1005
+```
+
+The following is informative. The summary helps decide which features to implement first to support a code base. The number of features measures the work needed only roughly: the library abandons the unit of code that contains an unsupported feature, which can hide other unsupported features in that unit, reported once the first feature is supported.
 
 [cawd-translation-spec]: https://github.com/C-Sharp-V/CawdTranslation/tree/master/Doc/CAWD-TranslationLibrary-Specifications.md

@@ -14,6 +14,15 @@ internal sealed class DefaultValueTests
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(Result.Status, Is.EqualTo(CheckStatus.Supported));
         Assert.That(Result.Text, Is.EqualTo(string.Empty));
+        Assert.That(Result.FeatureList, Is.Empty);
+    }
+
+    [Test]
+    public void TestCheckResultDefaultFeatureList()
+    {
+        CheckResult Result = new() { FeatureList = default };
+
+        Assert.That(Result.FeatureList.IsDefault, Is.False);
     }
 
     [Test]

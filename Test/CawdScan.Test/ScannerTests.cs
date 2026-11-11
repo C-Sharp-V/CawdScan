@@ -7,6 +7,7 @@ using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using CSharpV.Cawd.Translation;
 using Microsoft.CodeAnalysis;
 using NUnit.Framework;
 
@@ -15,6 +16,8 @@ internal sealed class ScannerTests
 {
     private const string SupportedClass = "namespace N; public class C { }";
     private const string UnsupportedStruct = "namespace N; public struct S { public int X; }";
+    private const string NotReadonly = "CAWD1014: ";
+    private const string UnsupportedStatement = "CAWD4001: ";
 
     [Test]
     public async Task TestSupported()
@@ -40,9 +43,28 @@ internal sealed class ScannerTests
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(Result.Code, Is.EqualTo(ExitCode.Success));
-        Assert.That(Result.OutLines, Has.Length.EqualTo(2));
-        Assert.That(Result.OutLines[0], Is.EqualTo("A/A.csproj:"));
-        Assert.That(Result.OutLines[1], Does.StartWith("  Not Supported: CAWD"));
+        Assert.That(Result.OutLines, Has.Length.EqualTo(5));
+        Assert.That(Result.OutLines[..2], Is.EqualTo(["A/A.csproj:", "  Not Supported: 1 feature."]));
+        Assert.That(Result.OutLines[2], Does.StartWith($"      A/A.cs(1,28): {NotReadonly}"));
+        Assert.That(Result.OutLines[3..], Is.EqualTo(["Unsupported features:", "  1 CAWD1014"]));
+    }
+
+    [Test]
+    public async Task TestSeveralFeatures()
+    {
+        const string Source = "namespace N;\npublic struct S { public int X; }\npublic struct T { public int Y; }";
+
+        using AdhocSolution Builder = new();
+        _ = Builder.AddProject("A", Source);
+
+        ScanOutput Result = await ScanAsync(Builder).ConfigureAwait(false);
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(Result.OutLines, Has.Length.EqualTo(6));
+        Assert.That(Result.OutLines[..2], Is.EqualTo(["A/A.csproj:", "  Not Supported: 2 features."]));
+        Assert.That(Result.OutLines[2], Does.StartWith($"      A/A.cs(2,15): {NotReadonly}"));
+        Assert.That(Result.OutLines[3], Does.StartWith($"      A/A.cs(3,15): {NotReadonly}"));
+        Assert.That(Result.OutLines[4..], Is.EqualTo(["Unsupported features:", "  2 CAWD1014"]));
     }
 
     [Test]
@@ -55,7 +77,81 @@ internal sealed class ScannerTests
 
         ScanOutput Result = await ScanAsync(Builder).ConfigureAwait(false);
 
-        Assert.That(Result.OutLines[1], Does.StartWith("  Not Supported: CAWD"));
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(Result.OutLines[1], Is.EqualTo("  Not Supported: 1 feature."));
+        Assert.That(Result.OutLines[2], Does.StartWith($"      A/A.cs(1,45): {NotReadonly}"));
+    }
+
+    // A feature without a location in a source file is displayed without location.
+    [Test]
+    public void TestFeatureWithoutLocation()
+    {
+        const string Message = "CAWD1005: Some message.";
+
+        using AdhocSolution Builder = new();
+        ProjectId Id = Builder.AddProject("A", SupportedClass);
+        List<Project> SortedList = [.. Builder.Solution.Projects];
+        Dictionary<ProjectId, ProjectLabel> LabelTable = ProjectLabel.CreateTable(SortedList, AdhocSolution.RootDirectory);
+        Dictionary<ProjectId, CheckResult> ResultTable = new() { [Id] = CheckResult.CreateUnsupported([new Unsupported() { Code = UnsupportedCode.HashCollision, Message = Message }]) };
+        using StringWriter Output = new(CultureInfo.InvariantCulture);
+
+        ResultPrinter.Print(Output, SortedList, ResultTable, LabelTable, AdhocSolution.RootDirectory);
+
+        Assert.That(Sample.SplitLines(Output.ToString()), Is.EqualTo(["A/A.csproj:", "  Not Supported: 1 feature.", $"      {Message}", "Unsupported features:", "  1 CAWD1005"]));
+    }
+
+    // The counts are right-aligned, sorted by decreasing count, then by code.
+    [Test]
+    public async Task TestSummaryOrder()
+    {
+        const string GotoClass = "namespace N; public class C { public int G() { goto L; L: return 0; } }";
+        const string TenStructs = "namespace N; public struct S0 { } public struct S1 { } public struct S2 { } public struct S3 { } public struct S4 { } public struct S5 { } public struct S6 { } public struct S7 { } public struct S8 { } public struct S9 { }";
+        const string TwoStructs = "namespace N; public struct S0 { } public struct S1 { }";
+
+        using AdhocSolution Builder = new();
+        _ = Builder.AddProject("A", GotoClass);
+        _ = Builder.AddProject("B", TenStructs);
+        _ = Builder.AddProject("C", TwoStructs);
+
+        ScanOutput Result = await ScanAsync(Builder).ConfigureAwait(false);
+
+        Assert.That(Result.OutLines[^3..], Is.EqualTo(["Unsupported features:", "  12 CAWD1014", "   2 CAWD4001"]));
+    }
+
+    // When two codes have the same count, the smaller code comes first, even if it is found last.
+    [Test]
+    public async Task TestSummaryOrderOfEqualCounts()
+    {
+        const string GotoClass = "namespace N; public class C { public int G() { goto L; L: return 0; } }";
+        const string TwoStructs = "namespace N; public struct S0 { } public struct S1 { }";
+
+        using AdhocSolution Builder = new();
+        _ = Builder.AddProject("A", GotoClass);
+        _ = Builder.AddProject("B", TwoStructs);
+
+        ScanOutput Result = await ScanAsync(Builder).ConfigureAwait(false);
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(Result.OutLines[2], Does.StartWith($"      A/A.cs(1,48): {UnsupportedStatement}"));
+        Assert.That(Result.OutLines[^3..], Is.EqualTo(["Unsupported features:", "  2 CAWD1014", "  2 CAWD4001"]));
+    }
+
+    // A feature reported for several target frameworks of a project file is counted once.
+    [Test]
+    public async Task TestSummaryCountsFeatureOnce()
+    {
+        using AdhocSolution Builder = new();
+        _ = Builder.AddProject("M(net8.0)", "M8", UnsupportedStruct, OutputKind.DynamicallyLinkedLibrary);
+        _ = Builder.AddProject("M(net10.0)", "M10", UnsupportedStruct, OutputKind.DynamicallyLinkedLibrary);
+
+        ScanOutput Result = await ScanAsync(Builder).ConfigureAwait(false);
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(Result.OutLines, Has.Length.EqualTo(7));
+        Assert.That(Result.OutLines[1], Is.EqualTo("  (net8.0) Not Supported: 1 feature."));
+        Assert.That(Result.OutLines[3], Is.EqualTo("  (net10.0) Not Supported: 1 feature."));
+        Assert.That(Result.OutLines[2], Is.EqualTo(Result.OutLines[4]));
+        Assert.That(Result.OutLines[5..], Is.EqualTo(["Unsupported features:", "  1 CAWD1014"]));
     }
 
     [Test]
@@ -162,8 +258,8 @@ internal sealed class ScannerTests
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(Result.Code, Is.EqualTo(ExitCode.Success));
-        Assert.That(Result.OutLines, Has.Length.EqualTo(6));
-        Assert.That(Result.OutLines.Skip(2), Is.EqualTo(["B/B.csproj:", "  Not Supported: depends on A/A.csproj.", "C/C.csproj:", "  Not Supported: depends on B/B.csproj."]));
+        Assert.That(Result.OutLines, Has.Length.EqualTo(9));
+        Assert.That(Result.OutLines[3..], Is.EqualTo(["B/B.csproj:", "  Not Supported: depends on A/A.csproj.", "C/C.csproj:", "  Not Supported: depends on B/B.csproj.", "Unsupported features:", "  1 CAWD1014"]));
     }
 
     [Test]
@@ -177,7 +273,7 @@ internal sealed class ScannerTests
 
         ScanOutput Result = await ScanAsync(Builder).ConfigureAwait(false);
 
-        Assert.That(Result.OutLines[^1], Is.EqualTo("  Not Supported: depends on B/B.csproj."));
+        Assert.That(Result.OutLines[^3], Is.EqualTo("  Not Supported: depends on B/B.csproj."));
     }
 
     [Test]
@@ -189,26 +285,30 @@ internal sealed class ScannerTests
 
         ScanOutput Result = await ScanAsync(Builder).ConfigureAwait(false);
 
-        Assert.That(Result.OutLines[^1], Does.StartWith("  Not Supported: CAWD"));
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(Result.OutLines[3..5], Is.EqualTo(["B/B.csproj:", "  Not Supported: 1 feature."]));
+        Assert.That(Result.OutLines[5], Does.StartWith($"      B/B.cs(1,28): {NotReadonly}"));
+        Assert.That(Result.OutLines[6..], Is.EqualTo(["Unsupported features:", "  2 CAWD1014"]));
     }
 
     [Test]
     public async Task TestMultipleTargetFrameworks()
     {
+        // The targets of a project file share its source files, so the file that makes net10.0 unsupported is included only in that target.
         using AdhocSolution Builder = new();
         ProjectId IdM8 = Builder.AddProject("M(net8.0)", "M8", SupportedClass, OutputKind.DynamicallyLinkedLibrary);
-        ProjectId IdM10 = Builder.AddProject("M(net10.0)", "M10", UnsupportedStruct, OutputKind.DynamicallyLinkedLibrary);
+        ProjectId IdM10 = Builder.AddProject("M(net10.0)", "M10", SupportedClass, OutputKind.DynamicallyLinkedLibrary);
+        Builder.AddDocument(IdM10, "M10.cs", UnsupportedStruct);
         _ = Builder.AddProject("A", SupportedClass, IdM8);
         _ = Builder.AddProject("B", SupportedClass, IdM10);
 
         ScanOutput Result = await ScanAsync(Builder).ConfigureAwait(false);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
-        Assert.That(Result.OutLines, Has.Length.EqualTo(7));
-        Assert.That(Result.OutLines[0], Is.EqualTo("M/M.csproj:"));
-        Assert.That(Result.OutLines[1], Is.EqualTo("  (net8.0) Supported."));
-        Assert.That(Result.OutLines[2], Does.StartWith("  (net10.0) Not Supported: CAWD"));
-        Assert.That(Result.OutLines.Skip(3), Is.EqualTo(["A/A.csproj:", "  Supported.", "B/B.csproj:", "  Not Supported: depends on M/M.csproj (net10.0)."]));
+        Assert.That(Result.OutLines, Has.Length.EqualTo(10));
+        Assert.That(Result.OutLines[..3], Is.EqualTo(["M/M.csproj:", "  (net8.0) Supported.", "  (net10.0) Not Supported: 1 feature."]));
+        Assert.That(Result.OutLines[3], Does.StartWith($"      M/M10.cs(1,28): {NotReadonly}"));
+        Assert.That(Result.OutLines[4..], Is.EqualTo(["A/A.csproj:", "  Supported.", "B/B.csproj:", "  Not Supported: depends on M/M.csproj (net10.0).", "Unsupported features:", "  1 CAWD1014"]));
     }
 
     [Test]

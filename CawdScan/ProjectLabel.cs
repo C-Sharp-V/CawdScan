@@ -36,12 +36,23 @@ internal sealed partial record ProjectLabel
     private static ProjectLabel Create(Project project, string rootDirectory)
     {
         string FilePath = GetFilePath(project, rootDirectory);
-        string RelativePath = Path.GetRelativePath(rootDirectory, FilePath).Replace(Path.DirectorySeparatorChar, '/');
+        string RelativePath = GetDisplayPath(rootDirectory, FilePath);
 
         ProjectLabel Result = new() { FilePath = FilePath, RelativePath = RelativePath, TargetFramework = GetTargetFramework(project.Name) };
 
         return Result;
     }
+
+    /// <summary>
+    /// Gets the path to a file as it is displayed: relative to the root directory, with <c>/</c> as directory separator.
+    /// </summary>
+    /// <param name="rootDirectory">The directory that paths are relative to.</param>
+    /// <param name="path">The full path to the file.</param>
+    /// <returns>The displayed path.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="rootDirectory"/> or <paramref name="path"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException"><paramref name="rootDirectory"/> or <paramref name="path"/> is empty.</exception>
+    public static string GetDisplayPath(string rootDirectory, string path)
+        => Path.GetRelativePath(rootDirectory, path).Replace(Path.DirectorySeparatorChar, '/');
 
     // A project loaded by MSBuild always has a file. Another project is shown by its name.
     private static string GetFilePath(Project project, string rootDirectory)
