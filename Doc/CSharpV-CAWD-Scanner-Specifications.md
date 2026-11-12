@@ -18,7 +18,7 @@ It also imports the CAWD Translation library as a package, and once the argument
 
 The application is distributed as a dotnet tool, see the [Packaging](#packaging) section. It handles only one project or solution at a time, and performs each operation sequentially: it never makes concurrent calls to the library.
 
-The application uses version 1.1 of the library, whose API can be found in [the CAWD Translation library specification][cawd-translation-spec].
+The application uses version 1.2 of the library, whose API can be found in [the CAWD Translation library specification][cawd-translation-spec].
 
 ### Packaging
 
@@ -107,7 +107,9 @@ The result of the check of a project is one of the following:
 + **Exception**: `TranslatorFactory.Create` or `Translate` threw an exception.
 + **Not supported**: `Translate` returned the `Unsupported` status. The reasons are all the elements of the `UnsupportedFeatures` of the result, in the order the library returns them. The list can include features located in the code of a project that the project depends on, since the library translates the source of the dependencies that the project uses. It is kept as the library returns it.
 + **Not supported because of a dependency**: `Translate` returned the `Success` status, but one of the projects the project depends on directly is not supported, for any of these reasons, or its check threw an exception. The reason is the first such project, in the order of checks.
-+ **Supported**: `Translate` returned the `Success` status, and all the projects the project depends on directly are supported.
++ **Supported**: `Translate` returned the `Success` status, and all the projects the project depends on directly are supported. The types and members excluded from the verification are all the elements of the `UnverifiedSymbols` of the result, in the order the library returns them. As for unsupported features, the list can include types and members of a project that the project depends on, if the project uses them, and it is kept as the library returns it.
+
+A project with excluded types or members is supported, and so is a project that depends on it: the library declares the excluded code and verifies its callers against these declarations, but the excluded code itself is trusted, not verified. The result shows that the verification of the project is not complete.
 
 The library may translate a project successfully if the project uses none of the types that make a dependency unsupported. Even so, the project is not supported, since its dependency cannot be verified. The check of the project is still run, so that any exception it throws is shown.
 
@@ -131,7 +133,8 @@ When all projects are checked, the program displays the results on the console w
 Where:
 + `{0}` is the path to the project relative to the solution root, extension included, using `/` for directory separator. For example `CawdScan/CawdScan.csproj`. If the argument is a project file, paths are displayed relative to the project directory.
 + `{1}` is:
-  * `Supported.` if the project is supported.
+  * `Supported.` if the project is supported and excludes no type or member from the verification.
+  * `Supported, ` followed by the number of excluded types and members returned from the library, then ` excluded.`, if the project is supported and excludes types or members from the verification. Each excluded type or member is then displayed on its own line, in the order the library returns them, after the indentation of the `({2}) {1}` line and four more spaces, in the format specified below.
   * `Not Supported: top-level statements.` if the project failed the preliminary check.
   * `Not Supported: ` followed by the number of unsupported features returned from the library, then ` feature.` if there is one or ` features.` otherwise, if the project is not supported because of these features. Each feature is then displayed on its own line, in the order the library returns them, after the indentation of the `({2}) {1}` line and four more spaces, in the format specified below. The format is the same whether there is one feature or several.
   * `Not Supported: depends on ` followed by the dependency in the format of `{0}`, then by ` ({2})` if the dependency targets several frameworks, then by `.`, if the project is not supported because of a dependency.
@@ -140,7 +143,9 @@ Where:
 
 An unsupported feature is displayed as its location, followed by `: ` and its `Message`. The message begins with the identifier of the code of the feature, such as `CAWD4002: goto case is not supported.` The location is the path of the file that contains the feature, in the format of `{0}`, followed by `(<line>,<column>)`, where `<line>` and `<column>` are the 1-based line and column of the start of its span, as given by `Location.GetLineSpan()`. If the feature has no location in a source file, such as `Location.None`, the location and the `: ` that follows it are omitted.
 
-For example, with a project that targets two frameworks and a project that depends on it:
+An excluded type or member is displayed as its location, in the format of the location of an unsupported feature, followed by `: ` and its `Name`, then by `: ` and its `Description`. If the description is empty, the `: ` that precedes it is omitted. If the type or member has no location in a source file, the location and the `: ` that follows it are omitted.
+
+For example, with a project that targets two frameworks, a project that depends on it, and a project with an excluded type:
 
 ```
 Core/Core.csproj:
@@ -151,7 +156,12 @@ Core/Core.csproj:
   (net10.0) Supported.
 Core.Tests/Core.Tests.csproj:
   Not Supported: depends on Core/Core.csproj (net8.0).
+Models/Models.csproj:
+  Supported, 1 excluded.
+      Models/ConditionSourceJsonConverter.cs(8,23): CSharpV.Models.ConditionSourceJsonConverter: Only called by the System.Text.Json source generator.
 ```
+
+Excluded types and members don't contribute to the summary of unsupported features.
 
 The display is on stdout.
 

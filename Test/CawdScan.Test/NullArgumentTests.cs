@@ -146,8 +146,10 @@ internal sealed class NullArgumentTests
     {
         string NullString = Sample.CreateNull<string>();
         IEnumerable<Unsupported> NullFeatureList = Sample.CreateNull<IEnumerable<Unsupported>>();
+        IEnumerable<UnverifiedSymbol> NullUnverifiedList = Sample.CreateNull<IEnumerable<UnverifiedSymbol>>();
 
         using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(() => CheckResult.CreateSupported(NullUnverifiedList), Throws.ArgumentNullException.With.Property(nameof(ArgumentException.ParamName)).EqualTo("unverifiedList"));
         Assert.That(() => CheckResult.CreateUnsupported(NullFeatureList), Throws.ArgumentNullException.With.Property(nameof(ArgumentException.ParamName)).EqualTo("featureList"));
         Assert.That(() => CheckResult.CreateUnsupportedDependency(NullString), Throws.ArgumentNullException.With.Property(nameof(ArgumentException.ParamName)).EqualTo("dependency"));
         Assert.That(() => CheckResult.CreateException(NullString), Throws.ArgumentNullException.With.Property(nameof(ArgumentException.ParamName)).EqualTo("exceptionText"));

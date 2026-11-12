@@ -60,21 +60,27 @@ internal static class ResultPrinter
             output.WriteLine($"{ContinuationIndentation}{Line}");
 
         foreach (Unsupported Feature in result.FeatureList)
-            output.WriteLine($"{ContinuationIndentation}{FormatFeature(Feature, rootDirectory)}");
+            output.WriteLine($"{ContinuationIndentation}{FormatLocated(Feature.Location, Feature.Message, rootDirectory)}");
+
+        foreach (UnverifiedSymbol Symbol in result.UnverifiedList)
+            output.WriteLine($"{ContinuationIndentation}{FormatLocated(Symbol.Location, FormatUnverified(Symbol), rootDirectory)}");
     }
 
-    private static string FormatFeature(Unsupported feature, string rootDirectory)
+    private static string FormatUnverified(UnverifiedSymbol symbol)
+        => symbol.Description.Length > 0 ? $"{symbol.Name}: {symbol.Description}" : symbol.Name;
+
+    private static string FormatLocated(Location location, string text, string rootDirectory)
     {
-        FileLinePositionSpan Span = feature.Location.GetLineSpan();
+        FileLinePositionSpan Span = location.GetLineSpan();
 
         if (!Span.IsValid || Span.Path.Length == 0)
-            return feature.Message;
+            return text;
 
         string Path = ProjectLabel.GetDisplayPath(rootDirectory, Span.Path);
         int Line = Span.StartLinePosition.Line + 1;
         int Column = Span.StartLinePosition.Character + 1;
 
-        return string.Create(CultureInfo.InvariantCulture, $"{Path}({Line},{Column}): {feature.Message}");
+        return string.Create(CultureInfo.InvariantCulture, $"{Path}({Line},{Column}): {text}");
     }
 
     // A feature found in several checks, such as in a project and in a project that depends on it, or for several target frameworks, is counted once.

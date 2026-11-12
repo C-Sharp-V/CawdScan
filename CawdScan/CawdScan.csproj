@@ -10,15 +10,15 @@
 
         <AssemblyName>cawdscan</AssemblyName>
         <RootNamespace>CSharpV.Cawd.Scan</RootNamespace>
-        <Version>1.0.1</Version>
+        <Version>1.0.2</Version>
         <Authors>David Le Bansais</Authors>
         <Company>C-Sharp-V</Company>
         <Product />
         <Title>C#V CAWD Scanner Tool</Title>
         <Description>The C#V Contract Analysis With Dafny Scanner Tool.</Description>
         <Copyright>Copyright © 2026 David Le Bansais</Copyright>
-        <AssemblyVersion>1.0.1.2</AssemblyVersion>
-        <FileVersion>1.0.1.2</FileVersion>
+        <AssemblyVersion>1.0.2.3</AssemblyVersion>
+        <FileVersion>1.0.2.3</FileVersion>
         <RepositoryUrl>https://github.com/C-Sharp-V/CawdScan</RepositoryUrl>
         <SuppressTfmSupportBuildWarnings>true</SuppressTfmSupportBuildWarnings>
 
@@ -95,8 +95,8 @@
     </ItemGroup>
 
     <ItemGroup>
-        <PackageReference Include="C-Sharp-V.CawdTranslation-Debug" Version="1.1.2" Condition="'$(Configuration)|$(Platform)'=='Debug|x64'" />
-        <PackageReference Include="C-Sharp-V.CawdTranslation" Version="1.1.2" Condition="'$(Configuration)|$(Platform)'!='Debug|x64'" />
+        <PackageReference Include="C-Sharp-V.CawdTranslation-Debug" Version="1.2.36" Condition="'$(Configuration)|$(Platform)'=='Debug|x64'" />
+        <PackageReference Include="C-Sharp-V.CawdTranslation" Version="1.2.36" Condition="'$(Configuration)|$(Platform)'!='Debug|x64'" />
     </ItemGroup>
 
 </Project>

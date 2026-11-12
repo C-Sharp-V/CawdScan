@@ -55,7 +55,7 @@ internal static class ProjectChecker
 
         return sortedList.FirstOrDefault(p => DirectIdSet.Contains(p.Id) && resultTable[p.Id].Status != CheckStatus.Supported) is Project UnsupportedDependency
             ? CheckResult.CreateUnsupportedDependency(labelTable[UnsupportedDependency.Id].Text)
-            : CheckResult.Supported;
+            : CheckResult.CreateSupported(Result.UnverifiedSymbols);
     }
 
     // The specification requires every exception thrown by the library to be caught and reported.

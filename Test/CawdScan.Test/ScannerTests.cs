@@ -82,6 +82,77 @@ internal sealed class ScannerTests
         Assert.That(Result.OutLines[2], Does.StartWith($"      A/A.cs(1,45): {NotReadonly}"));
     }
 
+    [Test]
+    public async Task TestUnverifiedType()
+    {
+        const string Description = "Only called by a framework.";
+        const string Source = $"namespace N;\n/// <unverified>{Description}</unverified>\npublic class C {{ }}";
+
+        using AdhocSolution Builder = new();
+        _ = Builder.AddProject("A", Source);
+
+        ScanOutput Result = await ScanAsync(Builder).ConfigureAwait(false);
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(Result.Code, Is.EqualTo(ExitCode.Success));
+        Assert.That(Result.OutLines, Is.EqualTo(["A/A.csproj:", "  Supported, 1 excluded.", $"      A/A.cs(3,14): N.C: {Description}"]));
+        Assert.That(Result.ErrorLines, Is.Empty);
+    }
+
+    [Test]
+    public async Task TestSeveralUnverifiedMembers()
+    {
+        const string FirstDescription = "First reason.";
+        const string SecondDescription = "Second reason.";
+        const string Source = $"namespace N;\npublic class C\n{{\n    /// <unverified>{FirstDescription}</unverified>\n    public void F() {{ }}\n\n    /// <unverified>{SecondDescription}</unverified>\n    public void G() {{ }}\n}}";
+
+        using AdhocSolution Builder = new();
+        _ = Builder.AddProject("A", Source);
+
+        ScanOutput Result = await ScanAsync(Builder).ConfigureAwait(false);
+
+        Assert.That(Result.OutLines, Is.EqualTo(["A/A.csproj:", "  Supported, 2 excluded.", $"      A/A.cs(5,17): N.C.F(): {FirstDescription}", $"      A/A.cs(8,17): N.C.G(): {SecondDescription}"]));
+    }
+
+    // A project whose dependency excludes code is still supported.
+    [Test]
+    public async Task TestDependencyWithUnverifiedType()
+    {
+        const string Source = "namespace N;\n/// <unverified>Reason.</unverified>\npublic class C { }";
+
+        using AdhocSolution Builder = new();
+        ProjectId IdA = Builder.AddProject("A", Source);
+        _ = Builder.AddProject("B", "namespace M; public class D { }", IdA);
+
+        ScanOutput Result = await ScanAsync(Builder).ConfigureAwait(false);
+
+        Assert.That(Result.OutLines[^2..], Is.EqualTo(["B/B.csproj:", "  Supported."]));
+    }
+
+    // An excluded symbol without a location in a source file is displayed without location, and without description if it has none.
+    [Test]
+    public void TestUnverifiedWithoutLocation()
+    {
+        const string FirstName = "N.C";
+        const string SecondName = "N.D";
+        const string Description = "Some reason.";
+
+        using AdhocSolution Builder = new();
+        ProjectId Id = Builder.AddProject("A", SupportedClass);
+        List<Project> SortedList = [.. Builder.Solution.Projects];
+        Dictionary<ProjectId, ProjectLabel> LabelTable = ProjectLabel.CreateTable(SortedList, AdhocSolution.RootDirectory);
+        Dictionary<ProjectId, CheckResult> ResultTable = new() { [Id] = CheckResult.CreateSupported([new UnverifiedSymbol() { Name = FirstName, Description = Description }, new UnverifiedSymbol() { Name = SecondName }]) };
+        using StringWriter Output = new(CultureInfo.InvariantCulture);
+
+        ResultPrinter.Print(Output, SortedList, ResultTable, LabelTable, AdhocSolution.RootDirectory);
+
+        Assert.That(Sample.SplitLines(Output.ToString()), Is.EqualTo(["A/A.csproj:", "  Supported, 2 excluded.", $"      {FirstName}: {Description}", $"      {SecondName}"]));
+    }
+
+    [Test]
+    public void TestCreateSupportedWithoutUnverified()
+        => Assert.That(CheckResult.CreateSupported([]), Is.SameAs(CheckResult.Supported));
+
     // A feature without a location in a source file is displayed without location.
     [Test]
     public void TestFeatureWithoutLocation()

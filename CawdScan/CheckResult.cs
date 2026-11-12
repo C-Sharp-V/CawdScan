@@ -19,6 +19,23 @@ internal sealed record CheckResult
     public static CheckResult Supported { get; } = new() { Text = "Supported." };
 
     /// <summary>
+    /// Creates the result of a supported project, with the types and members excluded from the verification.
+    /// </summary>
+    /// <param name="unverifiedList">The types and members with an <c>&lt;unverified&gt;</c> tag returned by the library, in the order it returns them.</param>
+    /// <returns><see cref="Supported"/> if <paramref name="unverifiedList"/> is empty; otherwise, the result that lists them.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="unverifiedList"/> is <see langword="null"/>.</exception>
+    public static CheckResult CreateSupported(IEnumerable<UnverifiedSymbol> unverifiedList)
+    {
+        ArgumentNullException.ThrowIfNull(unverifiedList);
+
+        ImmutableArray<UnverifiedSymbol> UnverifiedList = [.. unverifiedList];
+
+        return UnverifiedList.IsEmpty
+            ? Supported
+            : new() { Text = $"Supported, {UnverifiedList.Length} excluded.", UnverifiedList = UnverifiedList };
+    }
+
+    /// <summary>
     /// Gets the result of a project with top-level statements.
     /// </summary>
     public static CheckResult TopLevelStatements { get; } = new() { Status = CheckStatus.TopLevelStatements, Text = "Not Supported: top-level statements." };
@@ -73,7 +90,7 @@ internal sealed record CheckResult
     public CheckStatus Status { get; init; }
 
     /// <summary>
-    /// Gets the text that displays the result, which spans several lines for an exception. For unsupported features, the features are displayed after it.
+    /// Gets the text that displays the result, which spans several lines for an exception. Unsupported features, or excluded types and members, are displayed after it.
     /// </summary>
     public string Text { get; init; } = string.Empty;
 
@@ -81,5 +98,10 @@ internal sealed record CheckResult
     /// Gets the unsupported features returned by the library, if <see cref="Status"/> is <see cref="CheckStatus.Unsupported"/>. The default is empty.
     /// </summary>
     public ImmutableArray<Unsupported> FeatureList { get; init => field = value.IsDefault ? [] : value; } = [];
+
+    /// <summary>
+    /// Gets the types and members excluded from the verification returned by the library, if <see cref="Status"/> is <see cref="CheckStatus.Supported"/>. The default is empty.
+    /// </summary>
+    public ImmutableArray<UnverifiedSymbol> UnverifiedList { get; init => field = value.IsDefault ? [] : value; } = [];
     #endregion
 }

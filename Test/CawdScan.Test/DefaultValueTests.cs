@@ -15,6 +15,7 @@ internal sealed class DefaultValueTests
         Assert.That(Result.Status, Is.EqualTo(CheckStatus.Supported));
         Assert.That(Result.Text, Is.EqualTo(string.Empty));
         Assert.That(Result.FeatureList, Is.Empty);
+        Assert.That(Result.UnverifiedList, Is.Empty);
     }
 
     [Test]
@@ -23,6 +24,14 @@ internal sealed class DefaultValueTests
         CheckResult Result = new() { FeatureList = default };
 
         Assert.That(Result.FeatureList.IsDefault, Is.False);
+    }
+
+    [Test]
+    public void TestCheckResultDefaultUnverifiedList()
+    {
+        CheckResult Result = new() { UnverifiedList = default };
+
+        Assert.That(Result.UnverifiedList.IsDefault, Is.False);
     }
 
     [Test]
