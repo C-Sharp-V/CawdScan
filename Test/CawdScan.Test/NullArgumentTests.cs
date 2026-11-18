@@ -7,6 +7,7 @@ using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using CSharpV.Cawd.Translation;
+using McMaster.Extensions.CommandLineUtils;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.MSBuild;
 using NUnit.Framework;
@@ -52,15 +53,25 @@ internal sealed class NullArgumentTests
         Solution NullSolution = Sample.CreateNull<Solution>();
         string NullString = Sample.CreateNull<string>();
         using TextWriter NullWriter = Sample.CreateNull<TextWriter>();
+        ProgressBar NullProgressBar = Sample.CreateNull<ProgressBar>();
         using AdhocSolution Builder = new();
         using StringWriter Writer = new(CultureInfo.InvariantCulture);
         Solution ValidSolution = Builder.Solution;
 
         using IDisposable Scope = Assert.EnterMultipleScope();
-        await Assert.ThatAsync(() => Scanner.ScanAsync(NullSolution, NullString, NullWriter, NullWriter, CancellationToken.None), Throws.ArgumentNullException.With.Property(nameof(ArgumentException.ParamName)).EqualTo("solution")).ConfigureAwait(false);
-        await Assert.ThatAsync(() => Scanner.ScanAsync(ValidSolution, NullString, NullWriter, NullWriter, CancellationToken.None), Throws.ArgumentNullException.With.Property(nameof(ArgumentException.ParamName)).EqualTo("rootDirectory")).ConfigureAwait(false);
-        await Assert.ThatAsync(() => Scanner.ScanAsync(ValidSolution, AdhocSolution.RootDirectory, NullWriter, NullWriter, CancellationToken.None), Throws.ArgumentNullException.With.Property(nameof(ArgumentException.ParamName)).EqualTo("output")).ConfigureAwait(false);
-        await Assert.ThatAsync(() => Scanner.ScanAsync(ValidSolution, AdhocSolution.RootDirectory, Writer, NullWriter, CancellationToken.None), Throws.ArgumentNullException.With.Property(nameof(ArgumentException.ParamName)).EqualTo("error")).ConfigureAwait(false);
+        await Assert.ThatAsync(() => Scanner.ScanAsync(NullSolution, NullString, NullWriter, NullWriter, NullProgressBar, CancellationToken.None), Throws.ArgumentNullException.With.Property(nameof(ArgumentException.ParamName)).EqualTo("solution")).ConfigureAwait(false);
+        await Assert.ThatAsync(() => Scanner.ScanAsync(ValidSolution, NullString, NullWriter, NullWriter, NullProgressBar, CancellationToken.None), Throws.ArgumentNullException.With.Property(nameof(ArgumentException.ParamName)).EqualTo("rootDirectory")).ConfigureAwait(false);
+        await Assert.ThatAsync(() => Scanner.ScanAsync(ValidSolution, AdhocSolution.RootDirectory, NullWriter, NullWriter, NullProgressBar, CancellationToken.None), Throws.ArgumentNullException.With.Property(nameof(ArgumentException.ParamName)).EqualTo("output")).ConfigureAwait(false);
+        await Assert.ThatAsync(() => Scanner.ScanAsync(ValidSolution, AdhocSolution.RootDirectory, Writer, NullWriter, NullProgressBar, CancellationToken.None), Throws.ArgumentNullException.With.Property(nameof(ArgumentException.ParamName)).EqualTo("error")).ConfigureAwait(false);
+        await Assert.ThatAsync(() => Scanner.ScanAsync(ValidSolution, AdhocSolution.RootDirectory, Writer, Writer, NullProgressBar, CancellationToken.None), Throws.ArgumentNullException.With.Property(nameof(ArgumentException.ParamName)).EqualTo("progressBar")).ConfigureAwait(false);
+    }
+
+    [Test]
+    public void TestProgressBar()
+    {
+        IConsole NullConsole = Sample.CreateNull<IConsole>();
+
+        Assert.That(() => new ProgressBar(NullConsole), Throws.ArgumentNullException.With.Property(nameof(ArgumentException.ParamName)).EqualTo("console"));
     }
 
     [Test]
@@ -71,6 +82,7 @@ internal sealed class NullArgumentTests
         IReadOnlyDictionary<ProjectId, Compilation> NullCompilationTable = Sample.CreateNull<IReadOnlyDictionary<ProjectId, Compilation>>();
         IReadOnlyDictionary<ProjectId, CheckResult> NullResultTable = Sample.CreateNull<IReadOnlyDictionary<ProjectId, CheckResult>>();
         IReadOnlyDictionary<ProjectId, ProjectLabel> NullLabelTable = Sample.CreateNull<IReadOnlyDictionary<ProjectId, ProjectLabel>>();
+        Action<int> NullHeartbeat = Sample.CreateNull<Action<int>>();
 
         using AdhocSolution Builder = new();
         ProjectId Id = Builder.AddProject("A", string.Empty);
@@ -78,13 +90,15 @@ internal sealed class NullArgumentTests
         List<Project> SortedList = [ValidProject];
         Dictionary<ProjectId, Compilation> CompilationTable = new() { [Id] = await ValidProject.GetCompilationAsync().ConfigureAwait(false) ?? throw new InvalidOperationException("No compilation.") };
         Dictionary<ProjectId, CheckResult> ResultTable = [];
+        Dictionary<ProjectId, ProjectLabel> LabelTable = [];
 
         using IDisposable Scope = Assert.EnterMultipleScope();
-        Assert.That(() => ProjectChecker.Check(NullProject, NullList, NullCompilationTable, NullResultTable, NullLabelTable), Throws.ArgumentNullException.With.Property(nameof(ArgumentException.ParamName)).EqualTo("project"));
-        Assert.That(() => ProjectChecker.Check(ValidProject, NullList, NullCompilationTable, NullResultTable, NullLabelTable), Throws.ArgumentNullException.With.Property(nameof(ArgumentException.ParamName)).EqualTo("sortedList"));
-        Assert.That(() => ProjectChecker.Check(ValidProject, SortedList, NullCompilationTable, NullResultTable, NullLabelTable), Throws.ArgumentNullException.With.Property(nameof(ArgumentException.ParamName)).EqualTo("compilationTable"));
-        Assert.That(() => ProjectChecker.Check(ValidProject, SortedList, CompilationTable, NullResultTable, NullLabelTable), Throws.ArgumentNullException.With.Property(nameof(ArgumentException.ParamName)).EqualTo("resultTable"));
-        Assert.That(() => ProjectChecker.Check(ValidProject, SortedList, CompilationTable, ResultTable, NullLabelTable), Throws.ArgumentNullException.With.Property(nameof(ArgumentException.ParamName)).EqualTo("labelTable"));
+        Assert.That(() => ProjectChecker.Check(NullProject, NullList, NullCompilationTable, NullResultTable, NullLabelTable, NullHeartbeat), Throws.ArgumentNullException.With.Property(nameof(ArgumentException.ParamName)).EqualTo("project"));
+        Assert.That(() => ProjectChecker.Check(ValidProject, NullList, NullCompilationTable, NullResultTable, NullLabelTable, NullHeartbeat), Throws.ArgumentNullException.With.Property(nameof(ArgumentException.ParamName)).EqualTo("sortedList"));
+        Assert.That(() => ProjectChecker.Check(ValidProject, SortedList, NullCompilationTable, NullResultTable, NullLabelTable, NullHeartbeat), Throws.ArgumentNullException.With.Property(nameof(ArgumentException.ParamName)).EqualTo("compilationTable"));
+        Assert.That(() => ProjectChecker.Check(ValidProject, SortedList, CompilationTable, NullResultTable, NullLabelTable, NullHeartbeat), Throws.ArgumentNullException.With.Property(nameof(ArgumentException.ParamName)).EqualTo("resultTable"));
+        Assert.That(() => ProjectChecker.Check(ValidProject, SortedList, CompilationTable, ResultTable, NullLabelTable, NullHeartbeat), Throws.ArgumentNullException.With.Property(nameof(ArgumentException.ParamName)).EqualTo("labelTable"));
+        Assert.That(() => ProjectChecker.Check(ValidProject, SortedList, CompilationTable, ResultTable, LabelTable, NullHeartbeat), Throws.ArgumentNullException.With.Property(nameof(ArgumentException.ParamName)).EqualTo("heartbeat"));
     }
 
     [Test]

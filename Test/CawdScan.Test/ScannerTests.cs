@@ -433,16 +433,55 @@ internal sealed class ScannerTests
         Dictionary<ProjectId, ProjectLabel> LabelTable = ProjectLabel.CreateTable(SortedList, AdhocSolution.RootDirectory);
         Dictionary<ProjectId, CheckResult> ResultTable = new() { [IdA] = CheckResult.CreateException("Some exception.") };
 
-        CheckResult Result = ProjectChecker.Check(CurrentSolution.GetProject(IdB) ?? throw new InvalidOperationException("No project."), SortedList, CompilationTable, ResultTable, LabelTable);
+        CheckResult Result = ProjectChecker.Check(CurrentSolution.GetProject(IdB) ?? throw new InvalidOperationException("No project."), SortedList, CompilationTable, ResultTable, LabelTable, static _ => { });
 
         Assert.That(Result.Text, Is.EqualTo("Not Supported: depends on A/A.csproj."));
+    }
+
+    // The heartbeat is passed to the library, which calls it last with 100.
+    [Test]
+    public async Task TestHeartbeat()
+    {
+        using AdhocSolution Builder = new();
+        ProjectId Id = Builder.AddProject("A", SupportedClass);
+        Project ValidProject = Builder.Solution.GetProject(Id) ?? throw new InvalidOperationException("No project.");
+        List<Project> SortedList = [ValidProject];
+        Dictionary<ProjectId, Compilation> CompilationTable = new() { [Id] = await ValidProject.GetCompilationAsync().ConfigureAwait(false) ?? throw new InvalidOperationException("No compilation.") };
+        Dictionary<ProjectId, ProjectLabel> LabelTable = ProjectLabel.CreateTable(SortedList, AdhocSolution.RootDirectory);
+        Dictionary<ProjectId, CheckResult> ResultTable = [];
+        List<int> PercentageList = [];
+
+        CheckResult Result = ProjectChecker.Check(ValidProject, SortedList, CompilationTable, ResultTable, LabelTable, PercentageList.Add);
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(Result.Status, Is.EqualTo(CheckStatus.Supported));
+        Assert.That(PercentageList, Is.Not.Empty);
+        Assert.That(PercentageList[^1], Is.EqualTo(100));
+    }
+
+    // The bar and the results share the console output, as in the program: the bar is erased before the results are displayed.
+    [Test]
+    public async Task TestProgressBarErasedBeforeResults()
+    {
+        using AdhocSolution Builder = new();
+        _ = Builder.AddProject("A", SupportedClass);
+        using TestConsole Display = new() { IsOutputRedirected = false };
+
+        ExitCode Code = await Scanner.ScanAsync(Builder.Solution, AdhocSolution.RootDirectory, Display.Out, Display.Error, new ProgressBar(Display), CancellationToken.None).ConfigureAwait(false);
+        string Erase = $"\r{new string(' ', ProgressBar.Format(100, 0, 1).Length)}\r";
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(Code, Is.EqualTo(ExitCode.Success));
+        Assert.That(Display.OutText, Does.StartWith("\r["));
+        Assert.That(Display.OutText, Does.Contain($"{Erase}A/A.csproj:"));
     }
 
     private static async Task<ScanOutput> ScanAsync(AdhocSolution builder)
     {
         using StringWriter Output = new(CultureInfo.InvariantCulture);
         using StringWriter Error = new(CultureInfo.InvariantCulture);
-        ExitCode Code = await Scanner.ScanAsync(builder.Solution, AdhocSolution.RootDirectory, Output, Error, CancellationToken.None).ConfigureAwait(false);
+        using TestConsole Display = new();
+        ExitCode Code = await Scanner.ScanAsync(builder.Solution, AdhocSolution.RootDirectory, Output, Error, new ProgressBar(Display), CancellationToken.None).ConfigureAwait(false);
 
         return new(Code, Sample.SplitLines(Output.ToString()), Sample.SplitLines(Error.ToString()));
     }

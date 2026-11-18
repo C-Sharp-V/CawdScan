@@ -21,16 +21,18 @@ internal static class Scanner
     /// <param name="rootDirectory">The directory that the displayed paths are relative to.</param>
     /// <param name="output">The writer that receives the results.</param>
     /// <param name="error">The writer that receives the compilation errors.</param>
+    /// <param name="progressBar">The bar that displays the progress of the checks.</param>
     /// <param name="cancellationToken">The token to monitor for cancellation requests.</param>
     /// <returns><see cref="ExitCode.CannotCompileProject"/> if a project could not be compiled; otherwise, <see cref="ExitCode.Success"/>.</returns>
     /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
     /// <exception cref="OperationCanceledException">Cancellation is requested.</exception>
-    public static async Task<ExitCode> ScanAsync(Solution solution, string rootDirectory, TextWriter output, TextWriter error, CancellationToken cancellationToken)
+    public static async Task<ExitCode> ScanAsync(Solution solution, string rootDirectory, TextWriter output, TextWriter error, ProgressBar progressBar, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(solution);
         ArgumentNullException.ThrowIfNull(rootDirectory);
         ArgumentNullException.ThrowIfNull(output);
         ArgumentNullException.ThrowIfNull(error);
+        ArgumentNullException.ThrowIfNull(progressBar);
 
         List<Project> SortedList = ProjectOrder.Sort(solution);
         Dictionary<ProjectId, ProjectLabel> LabelTable = ProjectLabel.CreateTable(SortedList, rootDirectory);
@@ -48,13 +50,30 @@ internal static class Scanner
         if (HasErrors)
             return ExitCode.CannotCompileProject;
 
-        Dictionary<ProjectId, CheckResult> ResultTable = [];
-
-        foreach (Project Item in SortedList)
-            ResultTable.Add(Item.Id, ProjectChecker.Check(Item, SortedList, CompilationTable, ResultTable, LabelTable));
+        Dictionary<ProjectId, CheckResult> ResultTable = CheckAll(SortedList, CompilationTable, LabelTable, progressBar);
 
         ResultPrinter.Print(output, SortedList, ResultTable, LabelTable, rootDirectory);
         return ExitCode.Success;
+    }
+
+    // The bar is erased before the results are displayed.
+    private static Dictionary<ProjectId, CheckResult> CheckAll(List<Project> sortedList,
+                                                               Dictionary<ProjectId, Compilation> compilationTable,
+                                                               Dictionary<ProjectId, ProjectLabel> labelTable,
+                                                               ProgressBar progressBar)
+    {
+        Dictionary<ProjectId, CheckResult> ResultTable = [];
+
+        for (int i = 0; i < sortedList.Count; i++)
+        {
+            Project Item = sortedList[i];
+            Action<int> Heartbeat = progressBar.CreateHeartbeat(i, sortedList.Count);
+
+            ResultTable.Add(Item.Id, ProjectChecker.Check(Item, sortedList, compilationTable, ResultTable, labelTable, Heartbeat));
+        }
+
+        progressBar.Clear();
+        return ResultTable;
     }
 
     private static async Task<Compilation?> CompileAsync(Project project, ProjectLabel label, TextWriter error, CancellationToken cancellationToken)

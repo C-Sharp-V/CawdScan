@@ -121,6 +121,18 @@ The `--help` command line option displays help using the default behavior from t
 
 The command name shown in the help is the command name of the variant, see the [Packaging](#packaging) section: `cawdscan` for the release variant, and `cawdscan-debug` for the debug variant.
 
+### Progress
+
+While the projects are checked, the program displays a progress bar in yellow on a single line of stdout, rewritten at each update, for example:
+
+```
+[████████████████░░░░░░░░░░░░░░░░░░░░░░░░]  42% | project 3/7
+```
+
+The progress comes from the `Heartbeat` callback of `TranslatorOptions`, which receives the progress of the translation of a project as a percentage. The overall percentage gives each project the same share: for the project at the 0-based index `i` of `n` projects checked, with a translation progress `p`, it is `(i * 100 + p) / n`, rounded down. A project not translated, because of top-level statements, keeps the percentage reached before it. The line is rewritten only when the overall percentage changes.
+
+When all projects are checked, the bar is erased before the results are displayed. If stdout is redirected, the bar is not displayed, so that the results are not mixed with it.
+
 ### Message Format
 
 When all projects are checked, the program displays the results on the console with the following format, once per project file, grouping the results of all its target frameworks. The project files are displayed in the order in which their first target framework was checked, and the target frameworks of a project file in the order they were checked:

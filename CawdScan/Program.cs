@@ -31,6 +31,6 @@ internal partial class Program
 
         return LoadedSolution is null
             ? ExitCode.CannotLoadProject
-            : await Scanner.ScanAsync(LoadedSolution, Input.Directory, console.Out, console.Error, cancellationToken).ConfigureAwait(false);
+            : await Scanner.ScanAsync(LoadedSolution, Input.Directory, console.Out, console.Error, new ProgressBar(console), cancellationToken).ConfigureAwait(false);
     }
 }
