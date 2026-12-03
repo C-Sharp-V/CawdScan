@@ -45,5 +45,11 @@ internal partial class Program
     [Argument(0, Name = "path", Description = "The path to a .csproj, .sln or .slnx file.")]
     [Required]
     public required string InputPath { get; init; }
+
+    /// <summary>
+    /// Gets a value indicating whether the strongly typed classes of .resx files are generated when the projects are loaded. The default is <see langword="false"/>.
+    /// </summary>
+    [Option("--generate-resources", Description = "Generates the classes of .resx files, as a build does.")]
+    public bool IsGeneratingResources { get; init; }
     #endregion
 }

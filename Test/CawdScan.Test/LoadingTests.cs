@@ -1,6 +1,7 @@
 namespace CSharpV.Cawd.Scan.Test;
 
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Threading;
@@ -147,6 +148,99 @@ internal sealed class LoadingTests
         Assert.That(Output.ErrorText, Is.Empty);
     }
 
+    // Without the option, the workspace doesn't generate the class of the .resx file, and the project doesn't compile.
+    [Test]
+    public async Task TestResourcesNotGenerated()
+    {
+        using TestFolder Folder = new();
+        string ProjectPath = WriteResourceProject(Folder);
+
+        using TestConsole Output = new();
+        int Code = await Program.RunAsync(Output, [ProjectPath]).ConfigureAwait(false);
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(Code, Is.EqualTo((int)ExitCode.CannotCompileProject));
+        Assert.That(Output.ErrorLines, Has.Length.EqualTo(1));
+        Assert.That(Output.ErrorLines[0], Does.StartWith($"{ResourceProjectName}: "));
+        Assert.That(FindGeneratedResources(Folder), Is.Empty);
+    }
+
+    [Test]
+    public async Task TestResourcesGenerated()
+    {
+        using TestFolder Folder = new();
+        string ProjectPath = WriteResourceProject(Folder);
+
+        using TestConsole Output = new();
+        int Code = await Program.RunAsync(Output, [ProjectPath, "--generate-resources"]).ConfigureAwait(false);
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(Code, Is.EqualTo((int)ExitCode.Success));
+        Assert.That(Output.ErrorText, Is.Empty);
+        Assert.That(Output.OutLines[0], Is.EqualTo($"{ResourceProjectName}:"));
+        Assert.That(FindGeneratedResources(Folder), Has.Length.EqualTo(1));
+    }
+
+    [Test]
+    public void TestPropertiesWithoutResources()
+        => Assert.That(WorkspaceLoader.CreateProperties(isGeneratingResources: false), Is.Empty);
+
+    [Test]
+    public void TestPropertiesWithResources()
+    {
+        string ExpectedPath = Path.Combine(AppContext.BaseDirectory, WorkspaceLoader.ResourceTargetsFileName);
+
+        Dictionary<string, string> PropertyTable = WorkspaceLoader.CreateProperties(isGeneratingResources: true);
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(PropertyTable, Is.EqualTo(new Dictionary<string, string>() { [WorkspaceLoader.CustomTargetsProperty] = ExpectedPath }));
+        Assert.That(File.Exists(ExpectedPath), Is.True);
+    }
+
+    private static string WriteResourceProject(TestFolder folder)
+    {
+        const string Project = """
+            <Project Sdk="Microsoft.NET.Sdk">
+                <PropertyGroup>
+                    <TargetFramework>net10.0</TargetFramework>
+                </PropertyGroup>
+                <ItemGroup>
+                    <EmbeddedResource Update="Resources.resx">
+                        <Generator>MSBuild:Compile</Generator>
+                        <StronglyTypedLanguage>CSharp</StronglyTypedLanguage>
+                        <StronglyTypedNamespace>Sample</StronglyTypedNamespace>
+                        <StronglyTypedClassName>Resources</StronglyTypedClassName>
+                        <StronglyTypedFileName>$(IntermediateOutputPath)Resources.Designer.cs</StronglyTypedFileName>
+                    </EmbeddedResource>
+                </ItemGroup>
+            </Project>
+            """;
+        const string Resx = """
+            <?xml version="1.0" encoding="utf-8"?>
+            <root>
+                <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+                <resheader name="version"><value>2.0</value></resheader>
+                <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+                <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+                <data name="Hello" xml:space="preserve"><value>Hello</value></data>
+            </root>
+            """;
+        const string Source = "namespace Sample; public static class Greeting { public static string Text => Resources.Hello; }";
+
+        string ProjectPath = folder.WriteText(ResourceProjectName, Project);
+        _ = folder.WriteText("Resources.resx", Resx);
+        _ = folder.WriteText("Greeting.cs", Source);
+        Sample.Restore(ProjectPath);
+
+        return ProjectPath;
+    }
+
+    // The intermediate folder depends on the Platform and Configuration properties, which MSBuild also reads from environment variables.
+    private static string[] FindGeneratedResources(TestFolder folder)
+        => Directory.GetFiles(folder.GetPath("obj"), GeneratedResourceFileName, SearchOption.AllDirectories);
+
+    private const string ResourceProjectName = "Resource.csproj";
+    private const string GeneratedResourceFileName = "Resources.Designer.cs";
     private const string CSharpProjectFailure = "Msbuild failed when processing the file 'C:\\S\\Cs\\Cs.csproj' with message: The project file could not be loaded.";
     private const string FSharpProjectFailure = "Cannot open project 'C:\\S\\Fs\\Fs.fsproj' because the file extension '.fsproj' is not associated with a language.";
 }

@@ -26,7 +26,7 @@ internal partial class Program
             return ExitCode.CannotLoadProject;
 
         // The workspace stays alive during the whole scan, since compilations are computed from its solution.
-        using MSBuildWorkspace Workspace = MSBuildWorkspace.Create();
+        using MSBuildWorkspace Workspace = MSBuildWorkspace.Create(WorkspaceLoader.CreateProperties(IsGeneratingResources));
         Solution? LoadedSolution = await WorkspaceLoader.LoadAsync(Workspace, Input, console.Error, cancellationToken).ConfigureAwait(false);
 
         return LoadedSolution is null

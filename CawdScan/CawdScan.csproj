@@ -60,6 +60,11 @@
         <None Include="package-icon.png" Pack="true" PackagePath="\" />
         <None Include="README-short.md" Pack="true" PackagePath="\" />
     </ItemGroup>
+
+    <!-- Passed to the MSBuild workspace with the generate-resources option, and part of the tool package since it is published with the application. -->
+    <ItemGroup>
+        <Content Include="GenerateResources.targets" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    </ItemGroup>
     
     <ItemGroup>
         <InternalsVisibleTo Include="CawdScan.Test" />

@@ -15,6 +15,26 @@ using Microsoft.CodeAnalysis.MSBuild;
 internal static class WorkspaceLoader
 {
     /// <summary>
+    /// The name of the MSBuild property that gives a targets file imported at the end of the common targets of a project.
+    /// </summary>
+    public const string CustomTargetsProperty = "CustomAfterMicrosoftCommonTargets";
+
+    /// <summary>
+    /// The name of the targets file that generates the strongly typed classes of .resx files, in the directory of the application.
+    /// </summary>
+    public const string ResourceTargetsFileName = "GenerateResources.targets";
+
+    /// <summary>
+    /// Creates the global MSBuild properties of the workspace.
+    /// </summary>
+    /// <param name="isGeneratingResources"><see langword="true"/> to generate the strongly typed classes of .resx files when projects are loaded.</param>
+    /// <returns>The properties.</returns>
+    public static Dictionary<string, string> CreateProperties(bool isGeneratingResources)
+        => isGeneratingResources
+            ? new() { [CustomTargetsProperty] = Path.Combine(AppContext.BaseDirectory, ResourceTargetsFileName) }
+            : [];
+
+    /// <summary>
     /// Loads a project, with the projects it depends on, or a solution, and reports the errors.
     /// </summary>
     /// <param name="workspace">The workspace.</param>

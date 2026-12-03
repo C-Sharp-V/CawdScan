@@ -17,10 +17,16 @@ To uninstall, run the same command but with `uninstall`.
 ## Usage
 
 ```
-cawdscan <path>
+cawdscan [options] <path>
 ```
 
 where `<path>` is the path to a `.csproj`, `.sln` or `.slnx` file.
+
+### Options
+
+The only option, `--generate-resources`, tells the scanner to generate the classes from `.resx` files. Without it the scanner might report errors related to missing resources.
+
+### Result
 
 If the project or solution is supported, the scanner lists each project, including the projects it depends on:
 

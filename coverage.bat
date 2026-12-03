@@ -31,6 +31,7 @@ if exist .\Test\%TESTPROJECTNAME%\*.log del .\Test\%TESTPROJECTNAME%\*.log
 if exist %RESULTFILEPATH% del %RESULTFILEPATH%
 
 dotnet test --output Detailed --coverage --coverage-output-format cobertura --coverage-output %RESULTFILEPATH%
+if errorlevel 1 goto error_tests
 
 if not exist %RESULTFILEPATH% goto end
 %REPORTGENERATOR_EXE% -reports:%RESULTFILEPATH% -targetdir:.\CoverageReports -reporttypes:Html;TextSummary "-assemblyfilters:+cawdscan" "-filefilters:-*.g.cs"
@@ -47,6 +48,10 @@ goto end
 
 :error_console2
 echo ERROR: ReportGenerator not found.
+goto end
+
+:error_tests
+echo ERROR: Some tests failed.
 goto end
 
 :error_not_built

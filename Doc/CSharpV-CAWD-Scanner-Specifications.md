@@ -58,7 +58,8 @@ One positional argument:
 
 This argument is required: if missing, the error is reported by the `McMaster.Extensions.CommandLineUtils` package (exit code `InvalidCommandLine`).
 
-The tool has no optional arguments yet.
+One option:
++ `--generate-resources`: generates the strongly typed classes of `.resx` files when the projects are loaded, see the [Loading](#loading) section. Without this option, the scanner doesn't write to the projects it scans.
 
 ## Calling The Library
 
@@ -88,6 +89,9 @@ Then the application opens the solution or the project with the `MSBuildWorkspac
 The following is informative:
 + The workspace evaluates projects with MSBuild in a separate build host process, which it starts with the .NET SDK. The tool therefore requires a .NET SDK, not only the .NET runtime, and the build host files of the package must be included in each tool package.
 + The workspace doesn't restore packages: a project must be restored before it is scanned, as before it is built.
++ The workspace runs only the `Compile` target of each project, not a full build. Code that a build generates in other targets is therefore missing from the compilation, and the project cannot be compiled. This is the case of the strongly typed class of a `.resx` file, whose uses give errors such as CS0103 or CS0246.
+
+With the `--generate-resources` option, the workspace is created with the `CustomAfterMicrosoftCommonTargets` global property set to the path of the `GenerateResources.targets` file, which is in the directory of the application and part of each tool package. This file declares a target that runs before `CoreCompile` and depends on `PrepareResources`, so that the strongly typed classes of `.resx` files are generated and compiled as in a build. As in a build, the generated files are written to the intermediate output folder of the projects, usually `obj`. A `CustomAfterMicrosoftCommonTargets` property that a project sets itself is replaced by the global property.
 
 Loading fails if the open method throws, in which case the message of the exception is displayed on stderr, or if the workspace reports diagnostics of the `Failure` kind, in which case their messages are displayed on stderr. Diagnostics of the `Warning` kind are ignored. A `Failure` diagnostic for a project that is not a C# project is also ignored, since the workspace skips such a project: the diagnostic has no property that gives its project, so it is recognized by its message, whose first quoted text is the path of a project file whose extension ends with `proj` but is not `.csproj`, such as `Cannot open project 'Fs.fsproj' because the file extension '.fsproj' is not associated with a language.`
 

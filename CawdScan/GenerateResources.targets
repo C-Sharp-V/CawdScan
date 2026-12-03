@@ -1,0 +1,7 @@
+<Project>
+
+    <!-- Imported in the projects loaded by the scanner with the generate-resources option, through the CustomAfterMicrosoftCommonTargets property. -->
+    <!-- The workspace only runs the Compile target, which doesn't generate the strongly typed classes of .resx files: PrepareResources is run before CoreCompile to add them to the compiled files. -->
+    <Target Name="CawdScanPrepareResources" BeforeTargets="CoreCompile" DependsOnTargets="PrepareResources" />
+
+</Project>
