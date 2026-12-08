@@ -1,5 +1,10 @@
 # Contract Analysis With Dafny - Scanner
 
+[![Build status](https://ci.appveyor.com/api/projects/status/lsaxhhr06jaucypo?svg=true)](https://ci.appveyor.com/project/dlebansais/cawdscan)
+[![codecov](https://codecov.io/gh/C-Sharp-V/CawdScan/graph/badge.svg?token=E6GWMGVH54)](https://codecov.io/gh/C-Sharp-V/CawdScan)
+[![CodeFactor](https://www.codefactor.io/repository/github/c-sharp-v/cawdscan/badge)](https://www.codefactor.io/repository/github/c-sharp-v/cawdscan)
+[![NuGet](https://img.shields.io/nuget/v/C-Sharp-V.CawdScan.svg)](https://www.nuget.org/packages/C-Sharp-V.CawdScan)
+
 `cawdscan` is a console application distributed as a dotnet tool. Use this tool to quickly check whether a project or solution is supported by the CAWD toolchain.
 
 It supports Windows, Linux and macOS platforms on x64 only.
