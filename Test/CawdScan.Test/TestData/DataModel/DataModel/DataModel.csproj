@@ -14,7 +14,7 @@
         <Product />
         <Title>C#V DataModel</Title>
         <Description>The data model used in C#V components.</Description>
-        <Copyright>Copyright © 2026 David Le Bansais</Copyright>
+        <Copyright>Copyright © 2026 C-Sharp-V</Copyright>
         <AssemblyVersion>5.0.0.10</AssemblyVersion>
         <FileVersion>5.0.0.10</FileVersion>
         <RepositoryUrl>https://github.com/C-Sharp-V/DataModel</RepositoryUrl>

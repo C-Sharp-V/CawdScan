@@ -16,7 +16,7 @@
         <Product />
         <Title>C#V CAWD Scanner Tool</Title>
         <Description>The C#V Contract Analysis With Dafny Scanner Tool.</Description>
-        <Copyright>Copyright © 2026 David Le Bansais</Copyright>
+        <Copyright>Copyright © 2026 C-Sharp-V</Copyright>
         <AssemblyVersion>1.0.3.4</AssemblyVersion>
         <FileVersion>1.0.3.4</FileVersion>
         <RepositoryUrl>https://github.com/C-Sharp-V/CawdScan</RepositoryUrl>
