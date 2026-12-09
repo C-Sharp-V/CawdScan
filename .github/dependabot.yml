@@ -15,6 +15,9 @@ updates:
     exclude-paths:
       # The test data is a copy of another solution, scanned by the tests: its packages stay as they are.
       - "Test/CawdScan.Test/TestData/**"
+    ignore:
+      # The translation library does not support Roslyn 5.12 yet: all the CAWD repositories move to a newer Roslyn together.
+      - dependency-name: "Microsoft.CodeAnalysis.*"
 
   - package-ecosystem: github-actions
     directory: /
