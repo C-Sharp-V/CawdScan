@@ -16,8 +16,11 @@ updates:
       # The test data is a copy of another solution, scanned by the tests: its packages stay as they are.
       - "Test/CawdScan.Test/TestData/**"
     ignore:
-      # The translation library does not support Roslyn 5.12 yet: all the CAWD repositories move to a newer Roslyn together.
+      # CawdTranslation reads the operation tree built by the Roslyn of the program that loads it, here this tool, and the shape of that tree changes
+      # between minor versions. CawdTranslation, CawdEngine and CawdScan move to a new minor version of Roslyn together, by hand, in the order of their
+      # dependencies (see C-Sharp-V/CawdCompiler#4).
       - dependency-name: "Microsoft.CodeAnalysis.*"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
 
   - package-ecosystem: github-actions
     directory: /
