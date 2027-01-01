@@ -13,6 +13,8 @@ using Microsoft.CodeAnalysis;
 /// </summary>
 internal static class ResultPrinter
 {
+    private const string CodeFormat = "D4";
+
     /// <summary>
     /// Displays the results of all projects, grouped by project file, followed by the summary of the unsupported features.
     /// </summary>
@@ -101,7 +103,6 @@ internal static class ResultPrinter
             output.WriteLine($"  {Count.ToString(CultureInfo.InvariantCulture).PadLeft(Width)} {GetIdentifier(Code)}");
     }
 
-    // Stryker disable once String : all reported codes have 4 digits, the padding follows the spec.
     private static string GetIdentifier(UnsupportedCode code)
-        => $"CAWD{((int)code).ToString("D4", CultureInfo.InvariantCulture)}";
+        => $"CAWD{((int)code).ToString(CodeFormat, CultureInfo.InvariantCulture)}";
 }
